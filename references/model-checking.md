@@ -47,7 +47,7 @@ Official project: https://github.com/tlaplus/tlaplus
 
 ## Systems patterns
 
-- Firmware/GPU provisioning: only drain-complete hosts can update; service-ready implies validated firmware and configured hardware; rollback preserves previous known-good image; duplicate callbacks are idempotent; failure/retry never skips prerequisites.
+- Task lifecycle: completed operations satisfy prerequisites and validation; cancellation preserves consistency; duplicate callbacks are idempotent; failure/retry never skips prerequisites.
 - Locks and reference counts: at most one exclusive owner; no access after final release; never decrement zero; separation between check and acquire when non-atomic; account for weak memory and potential ABA.
 - Distributed lease: ownership uses fencing tokens, not just wall-clock expiry; model stale clients and delayed writes; uniqueness of local lease is insufficient to protect downstream resource.
 - Cache and data pipeline: consumers see validated immutable blobs, concurrent writers cannot publish partial artifacts; model crashes between publish and metadata update.
