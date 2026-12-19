@@ -21,7 +21,7 @@ function evalExpr(e,s){
 }
 function truth(e,s){const r=evalExpr(e,s);if(typeof r!=="boolean")throw Error("Guard/invariant must evaluate to Boolean.");return r;}
 function validate(m){
- if(!obj(m)||typeof m.name!=="string"||!m.name.trim()||!obj(m.variables)||!obj(m.initial)||!Array.isArray(m.transitions)||!Array.isArray(m.invariants)||!m.invariants.length)throw Error("Required: name, variables, initial, transitions, nonempty invariants.");
+ if(!obj(m)||typeof m.name!=="string"||!m.name.trim()||!obj(m.variables)||!obj(m.initial)||!Array.isArray(m.transitions)||!Array.isArray(m.invariants))throw Error("Required: name, variables, initial, transitions, invariants (may be empty if another property is defined).");
  const ks=Object.keys(m.variables);if(!ks.length||ks.length>30||m.transitions.length>200||m.invariants.length>50)throw Error("Model exceeds limits: 1–30 variables, 200 transitions, 50 invariants.");
  for(const k of ks){if(!/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)||["__proto__","constructor","prototype"].includes(k))throw Error("Invalid variable name: "+k);
  let d=m.variables[k];if(!Array.isArray(d)||!d.length||d.length>100||!d.every(x=>primitive(x)&&!(typeof x==="string"&&x.startsWith("$")))||new Set(d).size!==d.length)throw Error("Invalid finite domain: "+k);
@@ -29,23 +29,64 @@ function validate(m){
  if(Object.keys(m.initial).length!==ks.length)throw Error("Initial state must specify exactly the defined variables.");
  let names=new Set();for(const t of m.transitions){if(!obj(t)||typeof t.name!=="string"||!t.name.trim()||names.has(t.name)||!obj(t.set)||!own(t,"when"))throw Error("Transitions need unique names, when and set.");names.add(t.name);expression(t.when,m.variables);for(const k of Object.keys(t.set)){if(!own(m.variables,k))throw Error("Unknown assignment: "+k);expression(t.set[k],m.variables);}}
  names=new Set();for(const i of m.invariants){if(!obj(i)||typeof i.name!=="string"||!i.name.trim()||names.has(i.name)||!own(i,"assert"))throw Error("Invariants need unique names and assert.");names.add(i.name);expression(i.assert,m.variables);}
+ const groups=[["covers","reach"],["progress","trigger"]];
+ for(const [field,expr] of groups){if(!own(m,field))continue;
+  if(!Array.isArray(m[field])||m[field].length>50)throw Error(field+" must be an array of at most 50 properties.");
+  for(const p of m[field]){if(!obj(p)||typeof p.name!=="string"||!p.name.trim()||names.has(p.name)||!own(p,expr))throw Error("Invalid or duplicate "+field+" property.");names.add(p.name);expression(p[expr],m.variables);if(field==="progress"){if(!own(p,"goal"))throw Error("Progress requires goal.");expression(p.goal,m.variables);}}}
+ if(own(m,"deadlock")){if(!obj(m.deadlock)||!own(m.deadlock,"terminal"))throw Error("deadlock requires a terminal expression.");expression(m.deadlock.terminal,m.variables);}
+ if(!m.invariants.length&&!m.covers?.length&&!m.progress?.length&&!own(m,"deadlock"))throw Error("At least one property is required.");
  return m;
 }
 function check(m,limit=10000){
  validate(m);if(!Number.isInteger(limit)||limit<1||limit>100000)throw Error("State limit must be 1–100,000.");
- let ts=performance.now(),ks=Object.keys(m.variables),key=s=>JSON.stringify(ks.map(k=>s[k]));
- let states=[{s:{...m.initial},parent:-1,action:"Initial state",depth:0}],seen=new Map([[key(m.initial),0]]),violations=m.invariants.map(()=>null),edges=0,deadlocks=0,truncated=false,explored=0,deepest=0;
+ const ts=performance.now(),ks=Object.keys(m.variables),key=s=>JSON.stringify(ks.map(k=>s[k])), progress=m.progress||[],covers=m.covers||[];
+ const states=[{s:{...m.initial},parent:-1,action:"Initial state",depth:0}],seen=new Map([[key(m.initial),0]]),violations=m.invariants.map(()=>null),reached=covers.map(()=>null);
+ let edges=0,deadlocks=0,unexpected=null,truncated=false,explored=0,deepest=0;
+ const graph=[], reverse=[]; // allocated only for temporal checking
+ const enabledCount=[];
  for(let i=0;i<states.length;i++){
-  let cur=states[i];explored++; deepest=Math.max(deepest,cur.depth);
+  const cur=states[i];explored++;deepest=Math.max(deepest,cur.depth);
   for(let j=0;j<m.invariants.length;j++)if(violations[j]===null&&!truth(m.invariants[j].assert,cur.s))violations[j]=i;
-  let enabled=0;for(const t of m.transitions){
+  for(let j=0;j<covers.length;j++)if(reached[j]===null&&truth(covers[j].reach,cur.s))reached[j]=i;
+  let enabled=0;if(progress.length)graph[i]=[];
+  for(const t of m.transitions){
    if(!truth(t.when,cur.s))continue;
    const next={...cur.s};for(const [k,v] of Object.entries(t.set)){let x=evalExpr(v,cur.s);if(!m.variables[k].some(y=>same(x,y)))throw Error(t.name+" assigns "+JSON.stringify(x)+" outside domain of "+k);next[k]=x;}
-   enabled++;edges++;let k=key(next);if(!seen.has(k)){if(states.length>=limit){truncated=true;continue;}seen.set(k,states.length);states.push({s:next,parent:i,action:t.name,depth:cur.depth+1});}
-  }if(!enabled)deadlocks++;
+   enabled++;edges++;const k=key(next);
+   if(!seen.has(k)){if(states.length>=limit){truncated=true;continue;}seen.set(k,states.length);states.push({s:next,parent:i,action:t.name,depth:cur.depth+1});}
+   if(progress.length){const to=seen.get(k);graph[i].push({to,action:t.name});(reverse[to]??=[]).push(i);}
+  }
+  enabledCount[i]=enabled;
+  if(!enabled){deadlocks++;if(m.deadlock&&unexpected===null&&!truth(m.deadlock.terminal,cur.s))unexpected=i;}
  }
- let trace=i=>{const r=[];while(i>=0){const n=states[i];r.unshift({state:n.s,action:n.action});i=n.parent;}return r;};
- return {model:m.name,states:explored,edges,deadlocks,truncated,deepest,ms:Math.round(performance.now()-ts),properties:m.invariants.map((p,j)=>({name:p.name,status:violations[j]!==null?"failed":truncated?"unknown":"passed",trace:violations[j]===null?[]:trace(violations[j])}))};
+ const trace=i=>{const r=[];while(i>=0){const n=states[i];r.push({state:n.s,action:n.action});i=n.parent;}return r.reverse();};
+ const status=(bad)=>bad!==null?"failed":truncated?"unknown":"passed";
+ const properties=m.invariants.map((p,j)=>({name:p.name,kind:"invariant",status:status(violations[j]),trace:violations[j]===null?[]:trace(violations[j])}));
+ if(m.deadlock)properties.push({name:"No unexpected deadlock",kind:"deadlock",status:status(unexpected),trace:unexpected===null?[]:trace(unexpected)});
+ covers.forEach((p,j)=>properties.push({name:p.name,kind:"coverage",status:reached[j]!==null?"passed":truncated?"unknown":"failed",trace:reached[j]===null?[]:trace(reached[j])}));
+ // Universal eventual response, including the current state; no fairness or implicit stuttering.
+ // Remove goal states and states whose every outgoing edge leads to already-removed states.
+ // Remaining states can follow a goal-free infinite cycle or a genuine terminal state.
+ // On a truncated graph, only known edges/true terminal states can witness failure.
+ for(const p of progress){
+  const n=states.length, goal=states.map(r=>truth(p.goal,r.s)), trigger=states.map(r=>truth(p.trigger,r.s));
+  const bad=goal.map(x=>!x), count=graph.map((es,i)=>es.filter(e=>!goal[e.to]).length);
+  const queue=[];for(let i=0;i<n;i++)if(bad[i]&&count[i]===0&&enabledCount[i]!==0){bad[i]=false;queue.push(i);}
+  for(let q=0;q<queue.length;q++)for(const from of reverse[queue[q]]||[])if(bad[from]&&--count[from]===0&&enabledCount[from]!==0){bad[from]=false;queue.push(from);}
+  const start=trigger.findIndex((x,i)=>x&&bad[i]);
+  const triggerReached=trigger.some(Boolean);
+  if(start<0){properties.push({name:p.name,kind:"progress",status:truncated?"unknown":triggerReached?"passed":"unknown",triggerReached,trace:[],reason:!triggerReached?"trigger not reached":undefined});continue;}
+  let path=trace(start),at=start,positions=new Map([[at,path.length-1]]),cycleStart=null;
+  while(true){const e=graph[at].find(e=>bad[e.to]);if(!e)break;
+   at=e.to;path.push({state:states[at].s,action:e.action});
+   if(positions.has(at)){cycleStart=positions.get(at);break;}
+   positions.set(at,path.length-1);
+  }
+  // Remaining graph contains either a genuine dead end or cycle, never a dropped edge alone.
+  if(cycleStart===null&&enabledCount[at]!==0)throw Error("Progress witness construction failed.");
+  properties.push({name:p.name,kind:"progress",status:"failed",triggerReached,trace:path,triggerIndex:trace(start).length-1,cycleStart,reason:cycleStart===null?"goal-free terminal state":"goal-free cycle"});
+ }
+ return {model:m.name,states:explored,edges,deadlocks,truncated,deepest,ms:Math.round(performance.now()-ts),properties};
 }
 const eq=(a,b)=>({eq:[a,b]}),and=(...x)=>({and:x}),or=(...x)=>({or:x}),not=x=>({not:[x]});
 const provision=(fixed=false)=>({name:fixed?"Safe firmware rollout":"Firmware rollout race",variables:{phase:["idle","draining","updating","ready"],inFlight:[0,1],verified:[false,true]},initial:{phase:"idle",inFlight:0,verified:false},transitions:[
@@ -59,7 +100,7 @@ const provision=(fixed=false)=>({name:fixed?"Safe firmware rollout":"Firmware ro
 invariants:[{name:"No active workload during firmware update",assert:{implies:[eq("$phase","updating"),eq("$inFlight",0)]}},{name:"Ready implies firmware verified",assert:{implies:[eq("$phase","ready"),eq("$verified",true)]}}]});
 const mutex=(fixed=false)=>({name:fixed?"Atomic lock acquisition":"Mutex check-then-set",variables:{a:["idle","checked","critical"],b:["idle","checked","critical"],lock:[false,true]},initial:{a:"idle",b:"idle",lock:false},transitions:["a","b"].flatMap(p=>[{name:p.toUpperCase()+" checks lock",when:and(eq("$"+p,"idle"),eq("$lock",false)),set:{[p]:"checked"}},{name:p.toUpperCase()+" acquires",when:fixed?and(eq("$"+p,"checked"),eq("$lock",false)):eq("$"+p,"checked"),set:{[p]:"critical",lock:true}},{name:p.toUpperCase()+" releases",when:eq("$"+p,"critical"),set:{[p]:"idle",lock:false}}]),invariants:[{name:"Mutual exclusion",assert:not(and(eq("$a","critical"),eq("$b","critical")))}]});
 const secure=(fixed=false)=>({name:fixed?"Verified boot chain":"Secure boot bypass",variables:{stage:["reset","loaded","booted"],signed:[false,true],checked:[false,true]},initial:{stage:"reset",signed:false,checked:false},transitions:[{name:"Load signed image",when:eq("$stage","reset"),set:{stage:"loaded",signed:true}},{name:"Load untrusted image",when:eq("$stage","reset"),set:{stage:"loaded",signed:false}},{name:"Verify signature",when:and(eq("$stage","loaded"),eq("$signed",true)),set:{checked:true}},{name:"Boot image",when:fixed?and(eq("$stage","loaded"),eq("$checked",true)):eq("$stage","loaded"),set:{stage:"booted"}},{name:"Reboot",when:true,set:{stage:"reset",signed:false,checked:false}}],invariants:[{name:"Only authenticated images execute",assert:{implies:[eq("$stage","booted"),and(eq("$signed",true),eq("$checked",true))]}}]});
-const examples={provision,mutex,secure};
+const examples={provision,mutex,secure,...(typeof module!=="undefined"?require("./systems-examples.cjs"):{})};
 const prompt=(description,code="")=>`You are a systems software verification engineer. Translate the following design into a SMALL finite-state abstraction for SysVerify. Return ONLY a valid JSON object, no markdown. Do not claim the abstraction proves the implementation. Model possible interleavings as separate atomic transitions. Include plausible safety invariants and failure paths. All variable domains must be arrays of unique finite primitive values. Use exactly this schema (example):
 ${JSON.stringify(mutex(),null,2)}
 Expressions: literal null/string/number/boolean; "$variable" references; objects with one operator and argument array: eq, ne (any values); lt,lte,gt,gte,add,sub (numeric); and,or (one or more Boolean operands); not (one Boolean); implies (two Boolean operands). Guards and assertions must be Boolean. Assignments are simultaneous and reference the old state. All assignments must stay in declared domains, including on failure paths. Output at most 30 variables, 200 transitions, 50 invariants. No arbitrary code. Model only safety, not liveness. Use short descriptive names.
