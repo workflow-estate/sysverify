@@ -13,7 +13,7 @@ Choose checks based on actual source behavior and documented contracts. Start wi
 | Distributed systems | Fencing, lease expiry, split brain, exactly-once effect versus duplicate delivery, partitions/reorder, retry idempotency | TLC or finite abstraction; cover faults explicitly |
 | Durable state | No published pointer to partial/unpersisted data; crash recovery, transaction atomicity, write ordering, durable metadata | Model crashes between persistence steps; verify actual storage guarantees |
 | Progress | Every accepted request completes, cancellation or timeout, retry starvation, no livelock | Explicit universal response without fairness, or TLC with justified fairness |
-| Security and privilege | Only authorized transitions; boot signature verification, reset authorization, TOCTOU and revocation | CBMC, finite model, explicit adversary/environment capabilities |
+| Security and privilege | Only authorized operations; permission checks, TOCTOU and revocation | CBMC, finite model, explicit adversary/environment capabilities |
 | Compiler | Refinement of source/target behavior, UB, poison, overflow and target layout | Alive2 if installed, SMT bit-vectors, compiler-supported analysis |
 
 ## A practical inspection workflow
