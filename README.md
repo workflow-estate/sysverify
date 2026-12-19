@@ -1,21 +1,36 @@
-# SysVerify
+# SysVerify — AI-assisted systems software verification
 
-AI-assisted systems software verification workbench. A dependency-free MVP that runs locally in a browser. 
+SysVerify is a reusable coding-agent skill, not a standalone LLM service. It guides an existing agent through verification planning, model/harness creation, real tool execution, counterexample interpretation, and re-verification after a proposed fix.
 
-## Run
-```shell
+## Use the skill
+
+Load [SKILL.md](SKILL.md) in a compatible coding-agent environment or copy the skill resources into that environment's skills directory. Ask the agent:
+
+> Use SysVerify to formally verify this C/C++ implementation, generate a focused harness, execute available verification tools, inspect counterexamples, and suggest a minimal fix.
+
+Required skill resources: `SKILL.md`, `agents/`, `scripts/`, `references/`, `assets/`. No separate LLM API or Python runtime is required.
+
+## Run the bundled verifier
+
+```sh
+node scripts/self-test.cjs
+node scripts/model-check.cjs --example provision
+node scripts/model-check.cjs --example provision --safe
+node scripts/model-check.cjs --model your-model.json
+```
+
+The Node.js checker performs finite-state safety verification. See [model-checking reference](references/model-checking.md) for the schema and [source-code reference](references/source-code.md) for CBMC, LLVM/Clang and Z3 guidance. External tools must be available in the host environment to run them; the included CBMC harness is a starting demonstration, not a run result.
+
+## Original web workbench
+
+The browser workbench is retained as an optional visualization and model editor:
+
+```sh
 python3 -m http.server 8080 --directory dist
 ```
-Open http://localhost:8080. Run engine regression tests with `node test.cjs`.
 
-## Capabilities
-- Editable finite-state JSON models, deterministic BFS, state deduplication, shortest safety-invariant counterexamples.
-- Firmware provisioning, mutex and secure boot examples with buggy and corrected variants.
-- JSON import/export, reports and browser-local run history.
-- AI model drafting prompt and validated JSON import; works with any external LLM, no API key required. It is not yet a direct LLM integration.
+Open http://localhost:8080. The original engine tests remain available with `node test.cjs`.
 
-## Verification semantics
-All transitions are atomic and assignments are simultaneous. Domain membership is enforced. An invariant only passes when reachable-state exploration completes; a state cap produces an unknown result for unviolated invariants. A counterexample to a modeled safety invariant is not necessarily a real implementation bug: validate abstractions against the code/design. Dead ends are counted, not automatically reported as bugs. No liveness checking, C/C++ parser, SMT solving, TLA+ or production CI integration yet.
+## Evidence and limitations
 
-## Next steps
-Integrate a server-side LLM adapter, add a source-to-model pipeline and model review, support SMT/CBMC and temporal verification, add CI evidence and reproducible model artifacts.
+The skill differentiates a bounded verification pass, concrete counterexample, abstract model violation, static-analysis finding, and unknown/not-run result. It never treats an LLM's reasoning or an abstract model's safety pass as proof of the implementation. Direct source analysis uses installed third-party tools and appropriate harnesses; the bundled engine itself does not verify C/C++ or temporal/liveness properties.
