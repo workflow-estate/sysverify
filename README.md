@@ -14,12 +14,12 @@ Required skill resources: `SKILL.md`, `agents/`, `scripts/`, `references/`, `ass
 
 ```sh
 node scripts/self-test.cjs
-node scripts/model-check.cjs --example provision
-node scripts/model-check.cjs --example provision --safe
+node scripts/model-check.cjs --example lifecycle
+node scripts/model-check.cjs --example lifecycle --safe
 node scripts/model-check.cjs --model your-model.json
 ```
 
-The Node.js checker performs finite-state safety invariants, unexpected deadlock detection, reachability coverage, and universal eventual-response checking without fairness. Nine faulty/corrected example pairs cover provisioning, mutexes, secure boot, lock ordering, reference lifetime, fencing, duplicate delivery, crash consistency and retry progress. Use `--help` for the full example list. See the [check catalog](references/check-catalog.md) for practical C/C++ and systems verification targets, including optional LockGraph integration. See [model-checking reference](references/model-checking.md) for the schema and [source-code reference](references/source-code.md) for CBMC, LLVM/Clang and Z3 guidance. External tools must be available in the host environment to run them; the included CBMC harness is a starting demonstration, not a run result.
+The Node.js checker performs finite-state safety invariants, unexpected deadlock detection, reachability coverage, and universal eventual-response checking without fairness. Nine faulty/corrected example pairs cover task lifecycles, mutexes, authorization, lock ordering, reference lifetime, fencing, duplicate delivery, crash consistency and retry progress. Use `--help` for the full example list. See the [check catalog](references/check-catalog.md) for practical C/C++ and systems verification targets, including optional LockGraph integration. See [model-checking reference](references/model-checking.md) for the schema and [source-code reference](references/source-code.md) for CBMC, LLVM/Clang and Z3 guidance. External tools must be available in the host environment to run them; the included CBMC harness is a starting demonstration, not a run result.
 
 ## Evidence and limitations
 
