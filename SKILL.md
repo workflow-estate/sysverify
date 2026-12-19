@@ -1,6 +1,6 @@
 ---
 name: sysverify
-description: Perform evidence-driven formal verification of systems software and infrastructure. Use when asked to formally verify, model check, find counterexamples, prove safety invariants, analyze C/C++ memory safety, deadlocks, resource lifetime, integer overflow, reachability, progress, or concurrent code, validate firmware/provisioning state machines, generate CBMC harnesses, inspect SMT constraints, verify distributed protocols, or evaluate a compiler transformation. Use local verification engines and clearly distinguish bounded proofs, abstraction results, static analysis, and speculation.
+description: Perform evidence-driven formal verification of software, algorithms, and system models. Use when asked to formally verify, model check, find counterexamples, prove safety invariants, analyze C/C++ memory safety, deadlocks, resource lifetime, integer overflow, reachability, progress, or concurrent code, validate state machines and contracts, generate CBMC harnesses, inspect SMT constraints, verify distributed protocols, or evaluate a compiler transformation. Use local verification engines and clearly distinguish bounded proofs, abstraction results, static analysis, and speculation.
 ---
 
 # SysVerify
@@ -25,7 +25,7 @@ Act as a verification engineer working with the user's existing coding agent. Do
 | C/C++ bounds, pointer safety, arithmetic, contracts | CBMC on actual source with harness and unwinding assertions | Proof or counterexample under modeled environment and bounds |
 | Static paths, lifetime, ownership, resource leak hints | Clang Static Analyzer / compilation database | Findings; no global proof of absence |
 | Integer/bit-vector constraints, compiler rewrite equivalence | Z3 SMT-LIB | SAT witness / UNSAT for encoded formula, not unmodeled code |
-| Protocols, scheduler/provisioning state machines, lock interleavings | TLC for temporal specs; bundled explicit-state checker for finite safety | Model-level evidence; validate abstraction separately |
+| Protocols, state machines, schedulers, lock interleavings | TLC for temporal specs; bundled explicit-state checker for finite safety | Model-level evidence; validate abstraction separately |
 | Rust | Kani where available; otherwise targeted analysis | Evidence for the supported harness and bounds |
 
 Use [check-catalog.md](references/check-catalog.md) to prioritize concrete properties for the requested component. Include applicable checks beyond the initial suspected defect, without claiming unrelated properties were verified.
@@ -42,7 +42,7 @@ node <skill-dir>/scripts/model-check.cjs --example mutex --safe
 node <skill-dir>/scripts/model-check.cjs --model verification/model.json --max-states 10000
 ```
 
-Examples: `provision`, `mutex`, `secure`, `deadlock`, `refcount`, `fencing`, `idempotency`, `crash`, `progress`. Each has a deliberately faulty and corrected variant. Use `--help` to list examples. Check safety invariants, unexpected deadlocks, reachability goals, and universal eventual-response properties under a scheduler with no fairness and no implicit stutter. A failing property exits 1, all properties passed after complete exploration 0, otherwise incomplete/invalid 2. JSON includes shortest safety/deadlock traces, coverage witnesses, and progress terminal or cycle witnesses. Use TLC for fairness and richer temporal logic. Write custom models using the schema in the model-checking reference. Execute `node <skill-dir>/scripts/self-test.cjs` to check the bundled engine.
+Examples: `lifecycle`, `mutex`, `authorization`, `deadlock`, `refcount`, `fencing`, `idempotency`, `crash`, `progress`. Each has a deliberately faulty and corrected variant. Use `--help` to list examples. Check safety invariants, unexpected deadlocks, reachability goals, and universal eventual-response properties under a scheduler with no fairness and no implicit stutter. A failing property exits 1, all properties passed after complete exploration 0, otherwise incomplete/invalid 2. JSON includes shortest safety/deadlock traces, coverage witnesses, and progress terminal or cycle witnesses. Use TLC for fairness and richer temporal logic. Write custom models using the schema in the model-checking reference. Execute `node <skill-dir>/scripts/self-test.cjs` to check the bundled engine.
 
 ## Evidence contract
 
