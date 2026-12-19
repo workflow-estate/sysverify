@@ -7,7 +7,8 @@ function main() {
   for (let i = 0; i < args.length; i++) {
     const flag = args[i];
     if (flag === "--help") {
-      console.log("Usage: node model-check.cjs (--model PATH | --example provision|mutex|secure) [--safe] [--max-states N]");
+      console.log("Usage: node model-check.cjs (--model PATH | --example NAME) [--safe] [--max-states N]");
+      console.log("Examples: " + Object.keys(engine.examples).join(", "));
       return 0;
     }
     if (flag === "--safe") safe = true;
@@ -24,7 +25,7 @@ function main() {
   const model = modelPath ? JSON.parse(fs.readFileSync(modelPath, "utf8")) : engine.examples[example](safe);
   const result = engine.check(model, max);
   console.log(JSON.stringify(result, null, 2));
-  return result.properties.some(p => p.status === "failed") ? 1 : result.truncated ? 2 : 0;
+  return result.properties.some(p => p.status === "failed") ? 1 : result.truncated || result.properties.some(p => p.status === "unknown") ? 2 : 0;
 }
 try { process.exitCode = main(); }
 catch (err) { console.error("Verification error: " + err.message); process.exitCode = 2; }
