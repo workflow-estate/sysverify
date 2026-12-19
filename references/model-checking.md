@@ -4,7 +4,7 @@
 
 Define a small abstraction with initial state, finite domains, atomic guarded transitions, and safety invariants. Include nondeterministic scheduling, failures, retries, duplicate events and stale observations when relevant. Preserve each real interleaving point: split check and update when separate in code. Model resource ownership and progress separately.
 
-The bundled checker explores reachable states using breadth-first search with deduplication. It reports the shortest trace per failed invariant. Assignments read the previous state simultaneously. It requires all assignments to stay in domain. If the cap is hit, nonviolated properties are unknown. Dead-end states are counted but not inherently defects. It does not implement temporal logic, weak-memory semantics, or source extraction.
+The bundled checker explores reachable states using breadth-first search with deduplication. It reports the shortest trace per failed invariant. Assignments read the previous state simultaneously. It requires all assignments to stay in domain. If the cap is hit, nonviolated properties are unknown. Dead-end states are counted but not inherently defects. Optional explicit properties check unexpected deadlocks, reachability, and universal eventual response. Full temporal logic, fairness, weak-memory semantics, and source extraction are not implemented.
 
 Model JSON:
 ```json
@@ -23,7 +23,17 @@ Model JSON:
 }
 ```
 
-Primitive values: null, finite number, Boolean, string. Strings beginning with `$` reference declared variables rather than literal values. Expressions are single-operator objects with array operands: `eq/ne` (2 values), `lt/lte/gt/gte/add/sub` (2 numbers), `and/or` (one or more Booleans), `not` (1 Boolean), `implies` (2 Booleans). No code/eval. Every guard and invariant must yield a Boolean. Each transition has a unique name. Domains contain 1–100 distinct values, at most 30 variables, 200 transitions and 50 invariants. Maximum exploration cap is 100,000 states.
+### Additional property fields
+
+Keep `invariants: []` when checking only the optional property types. All predicates use the same Boolean expression grammar.
+
+- `"deadlock": {"terminal": {"eq":["$phase","done"]}}`: reject any reachable state with no enabled transitions unless the terminal predicate is true. An enabled self-loop is not a deadlock. Use false for systems with no legal termination.
+- `"covers": [{"name":"Completion reachable","reach":{"eq":["$phase","done"]}}]`: find a shortest witness. A complete search with no witness fails coverage; a truncated search without a witness is unknown.
+- `"progress": [{"name":"Every start eventually completes","trigger":{"eq":["$phase","running"]},"goal":{"eq":["$phase","done"]}}]`: for every reachable trigger state, every maximal execution (finite terminal or infinite) must reach goal at that state or later. A reachable goal-free cycle (including self-loop) or genuine dead end is a counterexample; the trace has `triggerIndex` and `cycleStart` (zero-based, null if terminal). No fairness, no implicit stuttering. A never-reached trigger is unknown rather than a vacuous pass. Truncation prevents a progress pass but can still establish a genuine cycle or terminal counterexample. A progress witness is not necessarily shortest. Use TLC for richer temporal properties and actual fairness assumptions.
+
+Use uniquely named properties. Distinguish a successful coverage witness from a safety proof. A goal-free loop while a goal transition remains enabled may be allowed by an unfair scheduler; verify under an explicit justified fairness assumption separately.
+
+Primitive values: null, finite JavaScript Number, Boolean, string. Strings beginning with `$` reference declared variables rather than literal values. Expressions are single-operator objects with array operands: `eq/ne` (2 values), `lt/lte/gt/gte/add/sub` (2 numbers), `and/or` (one or more Booleans), `not` (1 Boolean), `implies` (2 Booleans). No code/eval. Avoid values outside the safe integer range or reliance on precise machine overflow; encode machine arithmetic in SMT bit-vectors or CBMC. Every guard and invariant must yield a Boolean. Each transition has a unique name. Domains contain 1–100 distinct values, at most 30 variables, 200 transitions and 50 invariants. Maximum exploration cap is 100,000 states.
 
 ## TLA+ / TLC
 
