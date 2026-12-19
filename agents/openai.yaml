@@ -1,0 +1,4 @@
+interface:
+  display_name: "SysVerify"
+  short_description: "Formal verification for systems software"
+  default_prompt: "Use $sysverify to verify this system for safety and concurrency defects."
