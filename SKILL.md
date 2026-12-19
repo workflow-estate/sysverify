@@ -1,6 +1,6 @@
 ---
 name: sysverify
-description: Perform evidence-driven formal verification of systems software and infrastructure. Use when asked to formally verify, model check, find counterexamples, prove safety invariants, analyze C/C++ memory safety or concurrent code, validate firmware/provisioning state machines, generate CBMC harnesses, inspect SMT constraints, verify distributed protocols, or evaluate a compiler transformation. Use local verification engines and clearly distinguish bounded proofs, abstraction results, static analysis, and speculation.
+description: Perform evidence-driven formal verification of systems software and infrastructure. Use when asked to formally verify, model check, find counterexamples, prove safety invariants, analyze C/C++ memory safety, deadlocks, resource lifetime, integer overflow, reachability, progress, or concurrent code, validate firmware/provisioning state machines, generate CBMC harnesses, inspect SMT constraints, verify distributed protocols, or evaluate a compiler transformation. Use local verification engines and clearly distinguish bounded proofs, abstraction results, static analysis, and speculation.
 ---
 
 # SysVerify
@@ -28,6 +28,8 @@ Act as a verification engineer working with the user's existing coding agent. Do
 | Protocols, scheduler/provisioning state machines, lock interleavings | TLC for temporal specs; bundled explicit-state checker for finite safety | Model-level evidence; validate abstraction separately |
 | Rust | Kani where available; otherwise targeted analysis | Evidence for the supported harness and bounds |
 
+Use [check-catalog.md](references/check-catalog.md) to prioritize concrete properties for the requested component. Include applicable checks beyond the initial suspected defect, without claiming unrelated properties were verified.
+
 Read [source-code.md](references/source-code.md) for harnesses, compiler and SMT workflows. Read [model-checking.md](references/model-checking.md) for explicit-state and TLC workflows, concurrency and fault modeling.
 
 ### Zero-configuration finite-state checker
@@ -40,7 +42,7 @@ node <skill-dir>/scripts/model-check.cjs --example mutex --safe
 node <skill-dir>/scripts/model-check.cjs --model verification/model.json --max-states 10000
 ```
 
-Examples: `provision`, `mutex`, `secure`. A failing property exits 1, complete pass 0, incomplete/invalid 2. JSON output includes shortest counterexample traces. Write custom models using the schema in the model-checking reference. Execute `node <skill-dir>/scripts/self-test.cjs` to check the bundled engine.
+Examples: `provision`, `mutex`, `secure`, `deadlock`, `refcount`, `fencing`, `idempotency`, `crash`, `progress`. Each has a deliberately faulty and corrected variant. Use `--help` to list examples. Check safety invariants, unexpected deadlocks, reachability goals, and universal eventual-response properties under a scheduler with no fairness and no implicit stutter. A failing property exits 1, all properties passed after complete exploration 0, otherwise incomplete/invalid 2. JSON includes shortest safety/deadlock traces, coverage witnesses, and progress terminal or cycle witnesses. Use TLC for fairness and richer temporal logic. Write custom models using the schema in the model-checking reference. Execute `node <skill-dir>/scripts/self-test.cjs` to check the bundled engine.
 
 ## Evidence contract
 
@@ -51,6 +53,6 @@ Use these statuses per property:
 - **UNKNOWN:** incomplete exploration, timeout, missing tool, unsupported feature, unresolved assumptions, or inconclusive result.
 - **NOT RUN:** describe a proposed test/harness that was not executed.
 
-Never turn a static analyzer's clean output, model-level pass, finite testing, or AI analysis into a general source-code correctness statement. Treat C/C++ weak-memory concurrency, compiler UB, fairness, liveness, and production-scale behavior as separate obligations.
+Never turn a static analyzer's clean output, model-level pass, finite testing, or AI analysis into a general source-code correctness statement. Treat C/C++ weak-memory concurrency, compiler UB, fair-scheduler liveness, and production-scale behavior as separate obligations. Unreached progress triggers are UNKNOWN (vacuity); a coverage failure after complete exploration is a missing modeled path, not automatically a source defect.
 
 Report: property and relevant source/requirement; method and status; exact command/version and output summary; scope and assumptions; failure trace/reproduction; patch and re-run if authorized; remaining verification work.
