@@ -2,13 +2,60 @@
 
 SysVerify is a reusable coding-agent skill, not a standalone LLM service. It guides an existing agent through verification planning, model/harness creation, real tool execution, counterexample interpretation, and re-verification after a proposed fix.
 
+## Installation
+
+### Codex CLI / IDE extension
+
+Install for all projects:
+
+```sh
+mkdir -p ~/.agents/skills
+git clone https://github.com/workflow-estate/sysverify.git ~/.agents/skills/sysverify
+```
+
+Or install for just your current project (run from its root):
+
+```sh
+mkdir -p .agents/skills
+git clone https://github.com/workflow-estate/sysverify.git .agents/skills/sysverify
+```
+
+Install in one location, not both, to avoid duplicate skill entries. To update, run `git pull` inside the cloned SysVerify directory.
+
+### Other compatible coding agents
+
+Copy or clone the complete skill folder into the agent's supported skills directory (for example, `~/.claude/skills/sysverify` for Claude Code). The folder must contain `SKILL.md` and its accompanying resources. For ChatGPT, use its skill import or creation workflow if available and select the installed skill with `@sysverify`.
+
 ## Use the skill
 
-Load [SKILL.md](SKILL.md) in a compatible coding-agent environment or copy the skill resources into that environment's skills directory. Ask the agent:
+In Codex, open the software project to verify, type `$sysverify` (or use `/skills` to select it), and describe the verification task. For example:
 
-> Use SysVerify to formally verify this C/C++ implementation, generate a focused harness, execute available verification tools, inspect counterexamples, and suggest a minimal fix.
+> $sysverify Analyse this project, identify applicable correctness properties, run available formal verification tools, and report evidence and counterexamples.
 
-Required skill resources: `SKILL.md`, `agents/`, `scripts/`, `references/`, `assets/`. No separate LLM API or Python runtime is required.
+Other example requests:
+
+- Verify this C++ project for deadlocks and data races.
+- Check this reference-counting implementation for use-after-free and double-free defects.
+- Verify this distributed protocol's safety and liveness.
+- Prove a stated algorithm invariant and check boundary inputs.
+- Generate a verification harness for the modified function and compare before/after behavior.
+
+Specify source locations, properties, environmental assumptions and preferred tools where known. Request repairs explicitly if you want the agent to modify the implementation rather than report findings.
+
+## Optional verification tools
+
+SysVerify orchestrates the coding agent and available local tools; no separate LLM API key or server is required. Install only the backend appropriate to your task.
+
+| Tool | Purpose |
+|---|---|
+| Node.js | Bundled finite-state model checker and self-tests |
+| [CBMC](https://www.cprover.org/cbmc/) | Bounded verification of C/C++ implementations |
+| [Z3](https://github.com/Z3Prover/z3) | SMT and bit-vector constraint solving |
+| [LLVM/Clang](https://clang.llvm.org/) | Static analysis and compiler-related checks |
+| [TLA+ tools](https://github.com/tlaplus/tlaplus) | Distributed specifications and temporal model checking |
+| [LockGraph](https://github.com/workflow-estate/LockGraph) | Optional LLVM/Z3-based lock-order analysis |
+
+These tools are not automatically installed with the skill. The agent checks availability and must report missing or unsupported checks honestly. See [check-catalog.md](references/check-catalog.md) and the linked repositories for tool-specific workflows.
 
 ## Run the bundled verifier
 
